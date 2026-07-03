@@ -1,0 +1,64 @@
+server:
+    error:
+      include-stacktrace: never  # Nunca expõe stacktrace nas respostas de erro da API (segurança/boas práticas em produção)
+
+spring:
+  datasource:
+    # URL de conexão com o MySQL:
+    # - useSSL=false -> desativa SSL (comum em ambiente local/dev)
+    # - createDatabaseIfNotExist=true -> cria o banco "db_ms_email" automaticamente se não existir
+    # - allowPublicKeyRetrieval=true -> necessário em algumas versões do MySQL 8 para autenticação
+    url: jdbc:mysql://localhost:3306/db_ms_user?useSSL=false&createDatabaseIfNotExist=true&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME}     # Usuário do banco, lido de variável de ambiente (não fica exposto no código)
+    password: ${DB_PASSWORD}     # Senha do banco, também via variável de ambiente
+
+  jpa:
+    hibernate:
+      ddl-auto: update           # Hibernate atualiza o schema automaticamente com base nas entidades (cria/altera tabelas)
+      # Obs: "update" é ok para dev, mas arriscado em produção (usar Flyway/Liquibase é mais seguro)
+    show-sql: true               # Mostra no console os comandos SQL gerados pelo Hibernate (útil para debug)
+
+  rabbitmq:
+    addresses: ${RABBITMQ_ADDRESSES}  # Endereço(s) do broker RabbitMQ (ex: CloudAMQP), vindo de variável de ambiente
+
+  mail:
+    host: smtp.gmail.com         # Servidor SMTP do Gmail, usado para enviar e-mails
+    port: 587                    # Porta padrão para SMTP com STARTTLS
+    username: ${MAIL_USERNAME}   # E-mail usado para autenticar no SMTP
+    password: ${MAIL_PASSWORD}   # Senha (ou senha de app do Gmail), via variável de ambiente
+    properties:
+      mail:
+        smtp:
+          auth: true             # Habilita autenticação no servidor SMTP
+          starttls:
+            enable: true         # Habilita criptografia STARTTLS na conexão
+
+# Configurações customizadas da aplicação, usadas para nomear exchanges, filas e routing keys do RabbitMQ.
+# Esses valores são injetados via @Value ou @ConfigurationProperties nas classes de configuração do RabbitMQ.
+broker:
+  exchange:
+    direct: direct.exchange      # Nome da exchange do tipo "direct" (roteamento exato por routing key)
+    fanout: fanout.exchange      # Nome da exchange do tipo "fanout" (envia para todas as filas ligadas, ignora routing key)
+    topic: topic.exchange        # Nome da exchange do tipo "topic" (roteamento por padrão/wildcard na routing key)
+    headers: headers.exchange    # Nome da exchange do tipo "headers" (roteamento baseado em headers da mensagem, não na routing key)
+
+  queue:
+    email:
+      name: default.email        # Fila padrão para processamento de e-mails
+
+    direct: email.direct.queue   # Fila ligada à exchange direct
+    fanout: email.fanout.queue   # Fila ligada à exchange fanout
+    topic: email.topic.queue     # Fila ligada à exchange topic
+    headers: email.headers.queue # Fila ligada à exchange headers
+
+  routingkey:
+    direct: email.direct         # Routing key usada para rotear mensagens até a fila "direct"
+    topic: email.topic           # Routing key (pode usar wildcards * e #) usada na exchange "topic"
+    # Obs: fanout e headers não usam routing key da mesma forma, por isso não aparecem aqui
+
+logging:
+  level:
+    org:
+      hibernate:
+        SQL: debug                # Loga no nível DEBUG os comandos SQL executados pelo Hibernate
+        type: trace                # Loga no nível TRACE os valores dos parâmetros vinculados (bind values) nesses SQLs
